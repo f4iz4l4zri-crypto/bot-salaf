@@ -2,6 +2,7 @@ const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
+  fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
   Browsers
 } = require('@whiskeysockets/baileys');
@@ -24,9 +25,20 @@ async function startBot() {
   // Menyediakan sesi log masuk (multi file auth state)
   const { state, saveCreds } = await useMultiFileAuthState(config.authDir);
 
-  // Dapatkan versi Baileys terkini
-  const { version, isLatest } = await fetchLatestBaileysVersion();
-  console.log(`[WhatsApp] Menggunakan WhatsApp Web v${version.join('.')}, isLatest: ${isLatest}`);
+  // Dapatkan versi WhatsApp Web terkini secara langsung dari pelayan WhatsApp (elak ralat Status 405)
+  let version, isLatest;
+  try {
+    const waWeb = await fetchLatestWaWebVersion({});
+    version = waWeb.version;
+    isLatest = waWeb.isLatest;
+    console.log(`[WhatsApp] Menggunakan WhatsApp Web LIVE v${version.join('.')}, isLatest: ${isLatest}`);
+  } catch (err) {
+    console.warn(`[WhatsApp] Gagal ambil versi LIVE (${err.message}), guna fallback Baileys...`);
+    const fallback = await fetchLatestBaileysVersion();
+    version = fallback.version;
+    isLatest = fallback.isLatest;
+    console.log(`[WhatsApp] Menggunakan WhatsApp Web fallback v${version.join('.')}, isLatest: ${isLatest}`);
+  }
 
   // Inisialisasi socket Baileys dengan browser Ubuntu/Chrome yang disokong penuh oleh WhatsApp
   const sock = makeWASocket({
